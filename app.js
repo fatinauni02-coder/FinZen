@@ -2,59 +2,19 @@ const express = require("express");
 const path = require("path");
 const fs = require("fs");
 const mongoose = require("mongoose");
-require("dotenv").config({ path: path.join(__dirname, ".env") });
+require("dotenv").config();
 
 const app = express();
 const PORT = 3000;
 
-if (!process.env.MONGODB_URI) {
-    console.error("Connection failed: MONGODB_URI is missing from .env");
-} else {
-    mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 })
-        .then(() => console.log("Connected to MongoDB"))
-        .catch((err) => console.error("Connection failed:", err.message));
-}
+mongoose.connect(process.env.MONGODB_URI)
+  .then(() => console.log("Connected to MongoDB"))
+  .catch((err) => console.error("Connection failed:", err));
 
 // File paths
 const tipsFilePath = path.join(__dirname, "data", "tips.json");
 const goalsFilePath = path.join(__dirname, "data", "goal.json");
 const profileFilePath = path.join(__dirname, "data", "profile.json"); 
-
-// Favourites are stored in MongoDB for Phase 2. There is no login/session user
-// yet, so this keeps one shared demo user's favourites for the presentation.
-const DEFAULT_TIPS_USER = "default-user";
-
-const favouriteTipSchema = new mongoose.Schema({
-    userKey: {
-        type: String,
-        required: true,
-        default: DEFAULT_TIPS_USER
-    },
-    tipId: {
-        type: Number,
-        required: true
-    },
-    createdAt: {
-        type: Date,
-        default: Date.now
-    }
-});
-
-favouriteTipSchema.index({ userKey: 1, tipId: 1 }, { unique: true });
-
-const FavouriteTip = mongoose.models.FavouriteTip ||
-    mongoose.model("FavouriteTip", favouriteTipSchema);
-
-function sendMongoUnavailable(res) {
-    if (mongoose.connection.readyState === 1) {
-        return false;
-    }
-
-    res.status(503).json({
-        message: "MongoDB is not connected. Check MONGODB_URI in .env, restart the server, and wait for \"Connected to MongoDB\"."
-    });
-    return true;
-}
 
 // Middleware
 app.use(express.urlencoded({ extended: true }));
@@ -197,93 +157,6 @@ app.post("/api/tips", function(req, res) {
         });
     } catch (error) {
         res.status(400).json({ message: "Failed to submit tip." });
-    }
-});
-
-// Get saved favourite tips from MongoDB
-app.get("/api/tips/favourites", async function(req, res) {
-    try {
-        if (sendMongoUnavailable(res)) {
-            return;
-        }
-
-        const tips = readTips();
-        const tipsById = new Map(tips.map(tip => [Number(tip.id), tip]));
-
-        const savedFavourites = await FavouriteTip
-            .find({ userKey: DEFAULT_TIPS_USER })
-            .sort({ createdAt: -1 })
-            .lean();
-
-        const favourites = savedFavourites
-            .map(favourite => tipsById.get(Number(favourite.tipId)))
-            .filter(Boolean);
-
-        res.json(favourites);
-    } catch (error) {
-        console.error("Failed to load favourite tips:", error.message);
-        res.status(500).json({ message: "Failed to load favourite tips." });
-    }
-});
-
-// Save one favourite tip to MongoDB
-app.post("/api/tips/favourite", async function(req, res) {
-    try {
-        if (sendMongoUnavailable(res)) {
-            return;
-        }
-
-        const tipId = Number(req.body.tipId);
-
-        if (!Number.isInteger(tipId)) {
-            return res.status(400).json({ message: "Invalid tip id." });
-        }
-
-        const tips = readTips();
-        const selectedTip = tips.find(tip => Number(tip.id) === tipId);
-
-        if (!selectedTip) {
-            return res.status(404).json({ message: "Tip not found." });
-        }
-
-        await FavouriteTip.updateOne(
-            { userKey: DEFAULT_TIPS_USER, tipId },
-            { $setOnInsert: { userKey: DEFAULT_TIPS_USER, tipId } },
-            { upsert: true }
-        );
-
-        res.json({
-            message: "Tip saved to favourites.",
-            tip: selectedTip
-        });
-    } catch (error) {
-        console.error("Failed to save favourite tip:", error.message);
-        res.status(500).json({ message: "Failed to save favourite tip." });
-    }
-});
-
-// Remove one favourite tip from MongoDB
-app.delete("/api/tips/favourite/:id", async function(req, res) {
-    try {
-        if (sendMongoUnavailable(res)) {
-            return;
-        }
-
-        const tipId = Number(req.params.id);
-
-        if (!Number.isInteger(tipId)) {
-            return res.status(400).json({ message: "Invalid tip id." });
-        }
-
-        await FavouriteTip.deleteOne({
-            userKey: DEFAULT_TIPS_USER,
-            tipId
-        });
-
-        res.json({ message: "Favourite tip removed." });
-    } catch (error) {
-        console.error("Failed to remove favourite tip:", error.message);
-        res.status(500).json({ message: "Failed to remove favourite tip." });
     }
 });
 

@@ -1,6 +1,9 @@
 let tips = [];
 let favourites = [];
 let currentCategory = "All";
+let backendFavouritesAvailable = true;
+
+const FAVOURITES_STORAGE_KEY = "finzenFavouriteTipIds";
 
 const tipsContainer = document.getElementById("tipsContainer");
 const favouriteContainer = document.getElementById("favouriteContainer");
@@ -36,9 +39,37 @@ async function loadFavourites() {
         }
 
         favourites = await response.json();
+        saveFavouriteIdsToStorage();
+        backendFavouritesAvailable = true;
     } catch (error) {
-        favouriteContainer.innerHTML = `<p class="text-danger">Failed to load favourite tips.</p>`;
+        // Fallback while Mongo/backend favourites are not ready:
+        // store favourite tip IDs as a JSON array in this browser.
+        backendFavouritesAvailable = false;
+        loadFavouriteIdsFromStorage();
     }
+}
+
+function loadFavouriteIdsFromStorage() {
+    try {
+        const storedIds = JSON.parse(localStorage.getItem(FAVOURITES_STORAGE_KEY)) || [];
+        const idSet = new Set(storedIds.map(function(id) {
+            return Number(id);
+        }));
+
+        favourites = tips.filter(function(tip) {
+            return idSet.has(Number(tip.id));
+        });
+    } catch (error) {
+        favourites = [];
+    }
+}
+
+function saveFavouriteIdsToStorage() {
+    const favouriteIds = favourites.map(function(tip) {
+        return Number(tip.id);
+    });
+
+    localStorage.setItem(FAVOURITES_STORAGE_KEY, JSON.stringify(favouriteIds));
 }
 
 function displayTips() {
@@ -112,28 +143,36 @@ async function saveFavouriteTip(tipId) {
         return;
     }
 
-    try {
-        const response = await fetch("/api/tips/favourite", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ tipId })
-        });
+    if (backendFavouritesAvailable) {
+        try {
+            const response = await fetch("/api/tips/favourite", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ tipId })
+            });
 
-        const result = await response.json();
+            const result = await response.json();
 
-        if (!response.ok) {
-            alert(result.message || "Failed to save favourite tip.");
+            if (!response.ok) {
+                throw new Error(result.message || "Failed to save favourite tip.");
+            }
+
+            favourites.push(result.tip || selectedTip);
+            saveFavouriteIdsToStorage();
+            displayTips();
+            displayFavourites();
             return;
+        } catch (error) {
+            backendFavouritesAvailable = false;
         }
-
-        favourites.push(result.tip || selectedTip);
-        displayTips();
-        displayFavourites();
-    } catch (error) {
-        alert("Something went wrong while saving the favourite tip.");
     }
+
+    favourites.push(selectedTip);
+    saveFavouriteIdsToStorage();
+    displayTips();
+    displayFavourites();
 }
 
 function displayFavourites() {
@@ -179,27 +218,38 @@ function addRemoveButtonEvents() {
 }
 
 async function removeFavouriteTip(tipId) {
-    try {
-        const response = await fetch(`/api/tips/favourite/${tipId}`, {
-            method: "DELETE"
-        });
+    if (backendFavouritesAvailable) {
+        try {
+            const response = await fetch(`/api/tips/favourite/${tipId}`, {
+                method: "DELETE"
+            });
 
-        const result = await response.json();
+            const result = await response.json();
 
-        if (!response.ok) {
-            alert(result.message || "Failed to remove favourite tip.");
+            if (!response.ok) {
+                throw new Error(result.message || "Failed to remove favourite tip.");
+            }
+
+            favourites = favourites.filter(function(tip) {
+                return tip.id !== tipId;
+            });
+
+            saveFavouriteIdsToStorage();
+            displayTips();
+            displayFavourites();
             return;
+        } catch (error) {
+            backendFavouritesAvailable = false;
         }
-
-        favourites = favourites.filter(function(tip) {
-            return tip.id !== tipId;
-        });
-
-        displayTips();
-        displayFavourites();
-    } catch (error) {
-        alert("Something went wrong while removing the favourite tip.");
     }
+
+    favourites = favourites.filter(function(tip) {
+        return tip.id !== tipId;
+    });
+
+    saveFavouriteIdsToStorage();
+    displayTips();
+    displayFavourites();
 }
 
 filterButtons.forEach(function(button) {
@@ -279,10 +329,8 @@ function escapeHTML(value) {
 }
 
 async function initializeTipsPage() {
-    await Promise.all([
-        loadTips(),
-        loadFavourites()
-    ]);
+    await loadTips();
+    await loadFavourites();
 
     displayTips();
     displayFavourites();
