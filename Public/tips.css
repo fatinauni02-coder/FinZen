@@ -26,6 +26,25 @@
 		border-radius: 12px;
 	}
 
+	.tips-header {
+		background: linear-gradient(135deg, var(--moss), var(--moss-dark));
+		border-radius: 14px;
+		padding: 34px 28px;
+		margin-bottom: 28px;
+		box-shadow: 0 10px 28px rgba(45, 62, 29, 0.22);
+	}
+
+	.tips-header .page-title {
+		color: var(--orange);
+		margin-bottom: 8px;
+	}
+
+	.tips-header .page-sub {
+		color: rgba(251, 211, 172, 0.9);
+		margin: 0;
+		max-width: 720px;
+	}
+
 	.card-title {
 		color: #3C5227;
 	}

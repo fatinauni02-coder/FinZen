@@ -16,10 +16,28 @@ const formMessage = document.getElementById("formMessage");
 async function loadTips() {
     try {
         const response = await fetch("/api/tips");
+
+        if (!response.ok) {
+            throw new Error("Failed to load tips.");
+        }
+
         tips = await response.json();
-        displayTips();
     } catch (error) {
         tipsContainer.innerHTML = `<p class="text-danger">Failed to load financial tips.</p>`;
+    }
+}
+
+async function loadFavourites() {
+    try {
+        const response = await fetch("/api/tips/favourites");
+
+        if (!response.ok) {
+            throw new Error("Failed to load favourites.");
+        }
+
+        favourites = await response.json();
+    } catch (error) {
+        favouriteContainer.innerHTML = `<p class="text-danger">Failed to load favourite tips.</p>`;
     }
 }
 
@@ -54,9 +72,9 @@ function displayTips() {
         tipCard.innerHTML = `
             <div class="card h-100 shadow-sm">
                 <div class="card-body">
-                    <span class="badge bg-success mb-2">${tip.category}</span>
-                    <h5 class="card-title">${tip.title}</h5>
-                    <p class="card-text">${tip.content}</p>
+                    <span class="badge bg-success mb-2">${escapeHTML(tip.category)}</span>
+                    <h5 class="card-title">${escapeHTML(tip.title)}</h5>
+                    <p class="card-text">${escapeHTML(tip.content)}</p>
                     <button class="btn ${isSaved ? "btn-secondary" : "btn-outline-success"} btn-sm save-btn" data-id="${tip.id}">
                         ${isSaved ? "Saved" : "Save Tip"}
                     </button>
@@ -74,14 +92,14 @@ function addSaveButtonEvents() {
     const saveButtons = document.querySelectorAll(".save-btn");
 
     saveButtons.forEach(function(button) {
-        button.addEventListener("click", function() {
+        button.addEventListener("click", async function() {
             const tipId = Number(button.dataset.id);
-            saveFavouriteTip(tipId);
+            await saveFavouriteTip(tipId);
         });
     });
 }
 
-function saveFavouriteTip(tipId) {
+async function saveFavouriteTip(tipId) {
     const selectedTip = tips.find(function(tip) {
         return tip.id === tipId;
     });
@@ -90,12 +108,32 @@ function saveFavouriteTip(tipId) {
         return tip.id === tipId;
     });
 
-    if (!alreadySaved && selectedTip) {
-        favourites.push(selectedTip);
+    if (alreadySaved || !selectedTip) {
+        return;
     }
 
-    displayTips();
-    displayFavourites();
+    try {
+        const response = await fetch("/api/tips/favourite", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ tipId })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.message || "Failed to save favourite tip.");
+            return;
+        }
+
+        favourites.push(result.tip || selectedTip);
+        displayTips();
+        displayFavourites();
+    } catch (error) {
+        alert("Something went wrong while saving the favourite tip.");
+    }
 }
 
 function displayFavourites() {
@@ -113,9 +151,9 @@ function displayFavourites() {
         favouriteCard.innerHTML = `
             <div class="card h-100 border-success">
                 <div class="card-body">
-                    <span class="badge bg-success mb-2">${tip.category}</span>
-                    <h5 class="card-title">${tip.title}</h5>
-                    <p class="card-text">${tip.content}</p>
+                    <span class="badge bg-success mb-2">${escapeHTML(tip.category)}</span>
+                    <h5 class="card-title">${escapeHTML(tip.title)}</h5>
+                    <p class="card-text">${escapeHTML(tip.content)}</p>
                     <button class="btn btn-danger btn-sm remove-btn" data-id="${tip.id}">
                         Remove
                     </button>
@@ -133,17 +171,35 @@ function addRemoveButtonEvents() {
     const removeButtons = document.querySelectorAll(".remove-btn");
 
     removeButtons.forEach(function(button) {
-        button.addEventListener("click", function() {
+        button.addEventListener("click", async function() {
             const tipId = Number(button.dataset.id);
-
-            favourites = favourites.filter(function(tip) {
-                return tip.id !== tipId;
-            });
-
-            displayTips();
-            displayFavourites();
+            await removeFavouriteTip(tipId);
         });
     });
+}
+
+async function removeFavouriteTip(tipId) {
+    try {
+        const response = await fetch(`/api/tips/favourite/${tipId}`, {
+            method: "DELETE"
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.message || "Failed to remove favourite tip.");
+            return;
+        }
+
+        favourites = favourites.filter(function(tip) {
+            return tip.id !== tipId;
+        });
+
+        displayTips();
+        displayFavourites();
+    } catch (error) {
+        alert("Something went wrong while removing the favourite tip.");
+    }
 }
 
 filterButtons.forEach(function(button) {
@@ -201,7 +257,8 @@ tipForm.addEventListener("submit", async function(event) {
             formMessage.style.color = "green";
 
             tipForm.reset();
-            loadTips();
+            await loadTips();
+            displayTips();
         } else {
             formMessage.textContent = result.message;
             formMessage.style.color = "red";
@@ -212,5 +269,23 @@ tipForm.addEventListener("submit", async function(event) {
     }
 });
 
-loadTips();
-displayFavourites();
+function escapeHTML(value) {
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+async function initializeTipsPage() {
+    await Promise.all([
+        loadTips(),
+        loadFavourites()
+    ]);
+
+    displayTips();
+    displayFavourites();
+}
+
+initializeTipsPage();
