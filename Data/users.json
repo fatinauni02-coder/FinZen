@@ -1,0 +1,68 @@
+[
+  {
+    "id": 1,
+    "name": "Ahmad Aiman bin Muhammad",
+    "email": "ahmadaiman@gmail.com",
+    "password": "$2b$10$SrvP9MC8KYHJ2DRpXP2P9ORUZlmIYrCZZatvB2mFl18YnjtaoildW",
+    "phone": "",
+    "joinDate": "2026-06-03",
+    "isAdmin": false,
+    "profilePic": "https://randomuser.me/api/portraits/men/27.jpg",
+    "bio": "New to FinZen!"
+  },
+  {
+    "id": 2,
+    "name": "Nurul Ain binti Amir",
+    "email": "nurulain@gmail.com",
+    "password": "$2b$10$.shVHPzOBW9Z2LoWnaixd.wdDSYPZUxy3J8HWbHvad/FaoyfbM5mS",
+    "phone": "",
+    "joinDate": "2026-06-03",
+    "isAdmin": false,
+    "profilePic": "https://randomuser.me/api/portraits/men/50.jpg",
+    "bio": "New to FinZen!"
+  },
+  {
+    "id": 3,
+    "name": "Devi A/P Kumar",
+    "email": "devikumar@gmail.com",
+    "password": "$2b$10$uPn5tnLsZZMD51sq7xFxwOCUQ.xCHwr4KSszFpCOPcFfVamolq3eO",
+    "phone": "",
+    "joinDate": "2026-06-03",
+    "isAdmin": false,
+    "profilePic": "https://randomuser.me/api/portraits/men/4.jpg",
+    "bio": "New to FinZen!"
+  },
+  {
+    "id": 4,
+    "name": "James Martin",
+    "email": "jamesmartin@gmail.com",
+    "password": "$2b$10$Wx.KHl8ZxN9cZAA16DFdO.t1W6CZtk4nDDatWUNLP4wfqsKfWUaOm",
+    "phone": "",
+    "joinDate": "2026-06-03",
+    "isAdmin": false,
+    "profilePic": "https://randomuser.me/api/portraits/men/24.jpg",
+    "bio": "New to FinZen!"
+  },
+  {
+    "id": 5,
+    "name": "Ayden Lau",
+    "email": "aydenlau@gmail.com",
+    "password": "$2b$10$CtDiYAGZlKZ3HxXa8AjY.Oic0MC0zUNEdywHCSadSBRY0bootA3Va",
+    "phone": "",
+    "joinDate": "2026-06-03",
+    "isAdmin": false,
+    "profilePic": "https://randomuser.me/api/portraits/women/31.jpg",
+    "bio": "New to FinZen!"
+  },
+  {
+    "id": 6,
+    "name": "Ariana Ivy Carter",
+    "email": "ariana@gmail.com",
+    "password": "$2b$10$B9GnSAPhaOEGEsSAabSNHuytwdQ7ka574JEA/ck3S4GU3cRVQpB/C",
+    "phone": "",
+    "joinDate": "2026-06-03",
+    "isAdmin": false,
+    "profilePic": "https://randomuser.me/api/portraits/women/8.jpg",
+    "bio": "New to FinZen!"
+  }
+]
