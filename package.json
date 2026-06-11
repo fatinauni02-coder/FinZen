@@ -1,20 +1,21 @@
 {
-  "name": "web---syamil",
+  "name": "finzen",
   "version": "1.0.0",
-  "description": "",
+  "description": "Financial Planning System",
   "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "dotenv": "^17.4.2",
+    "express": "^4.22.2",
+    "express-session": "^1.19.0",
+    "mongodb": "4.1",
+    "mongoose": "^9.6.3"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
-  "dependencies": {
-    "bcrypt": "^6.0.0",
-    "dotenv": "^17.4.2",
-    "express": "^5.2.1",
-    "express-session": "^1.19.0",
-    "mongoose": "^9.6.2"
-  }
+  "type": "commonjs"
 }

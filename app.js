@@ -3,63 +3,63 @@ const path = require("path");
 const fs = require("fs");
 const mongoose = require("mongoose");
 require("dotenv").config();
+const { setupAuth } = require('./auth');
+const goalRouter = require('./goalRouter');
 
 const app = express();
 const PORT = 3000;
 
-mongoose.connect(process.env.MONGODB_URI)
+// ============ IMPORTANT: Body-parser middleware FIRST ============
+app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static('./'));
+
+// ============ Auth middleware SECOND ============
+setupAuth(app);
+
+// ============ MongoDB connection (optional) ============
+mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/finzen')
   .then(() => console.log("Connected to MongoDB"))
-  .catch((err) => console.error("Connection failed:", err));
+  .catch((err) => console.error("MongoDB connection failed:", err.message));
 
 // File paths
 const tipsFilePath = path.join(__dirname, "data", "tips.json");
 const goalsFilePath = path.join(__dirname, "data", "goal.json");
 const profileFilePath = path.join(__dirname, "data", "profile.json"); 
 
-// Middleware
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
-app.use(express.static('./'));
+// Make sure data folder exists
+const dataDir = path.join(__dirname, "data");
+if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir);
+}
 
 // ============ PROFILE API ============
-// Read profile from JSON file
 function readProfile() {
     try {
         const data = fs.readFileSync(profileFilePath, "utf8");
         return JSON.parse(data);
     } catch (error) {
-        // If file doesn't exist, create default profile structure
         const defaultProfile = {
             name: "John Doe",
             email: "john@email.com",
             phone: "012-3456789",
-            password: "", // In production, this should be hashed!
+            password: "",
             summary: "Savings: RM10,000 | Active Goals: 4",
             joinDate: new Date().toISOString().split("T")[0]
         };
-        
-        // Make sure data folder exists
-        const dataDir = path.join(__dirname, "data");
-        if (!fs.existsSync(dataDir)) {
-            fs.mkdirSync(dataDir);
-        }
-        
         fs.writeFileSync(profileFilePath, JSON.stringify(defaultProfile, null, 2));
         return defaultProfile;
     }
 }
 
-// Save profile into JSON file
 function saveProfile(profile) {
     fs.writeFileSync(profileFilePath, JSON.stringify(profile, null, 2));
 }
 
-// Get profile
 app.get("/profile", (req, res) => {
     try {
         const profile = readProfile();
-        // Don't send password back to client for security
         const { password, ...safeProfile } = profile;
         res.json(safeProfile);
     } catch (error) {
@@ -67,35 +67,26 @@ app.get("/profile", (req, res) => {
     }
 });
 
-// Update profile
 app.post("/update-profile", (req, res) => {
     try {
         const profile = readProfile();
         const { name, email, phone, password } = req.body;
         
-        // Update only the fields that are provided
         if (name) profile.name = name;
         if (email) profile.email = email;
         if (phone) profile.phone = phone;
         if (password && password.trim() !== "") profile.password = password;
         
         saveProfile(profile);
-        
-        // Return safe profile without password
         const { password: pwd, ...safeProfile } = profile;
-        res.json({ 
-            message: "Profile updated successfully",
-            profile: safeProfile 
-        });
+        res.json({ message: "Profile updated successfully", profile: safeProfile });
     } catch (error) {
         res.status(500).json({ error: "Failed to update profile" });
     }
 });
 
-// Delete user account
 app.delete("/user", (req, res) => {
     try {
-        // Reset profile to default values instead of deleting
         const defaultProfile = {
             name: "User",
             email: "",
@@ -104,7 +95,6 @@ app.delete("/user", (req, res) => {
             summary: "Savings: RM0 | Active Goals: 0",
             joinDate: new Date().toISOString().split("T")[0]
         };
-        
         saveProfile(defaultProfile);
         res.json({ success: true, message: "Account deleted successfully" });
     } catch (error) {
@@ -113,160 +103,138 @@ app.delete("/user", (req, res) => {
 });
 
 // ============ TIPS API ============
-// Read tips from JSON file
-function readTips() {
-    const data = fs.readFileSync(tipsFilePath, "utf8");
-    return JSON.parse(data);
-}
 
-// Save tips into JSON file
-function saveTips(tips) {
-    fs.writeFileSync(tipsFilePath, JSON.stringify(tips, null, 2));
-}
-
-// Get all financial tips
-app.get("/api/tips", function(req, res) {
+// GET all approved tips (for users)
+app.get("/api/tips", async (req, res) => {
     try {
-        const tips = readTips();
+        const tips = await Tip.find({ status: 'approved' });
         res.json(tips);
     } catch (error) {
         res.status(500).json({ message: "Failed to read tips." });
     }
 });
 
-// Add new user tip
-app.post("/api/tips", function(req, res) {
+// GET all tips including pending (for admin)
+app.get("/api/tips/all", async (req, res) => {
     try {
-        const tips = readTips();
+        if (!req.session.isAdmin) return res.status(403).json({ message: "Admin access required" });
+        const tips = await Tip.find();
+        res.json(tips);
+    } catch (error) {
+        res.status(500).json({ message: "Failed to read tips." });
+    }
+});
 
-        const newTip = {
-            id: tips.length > 0 ? tips[tips.length - 1].id + 1 : 1,
-            title: req.body.title,
-            category: req.body.category,
-            content: req.body.content,
-            submittedBy: "User",
-            createdAt: new Date().toISOString().split("T")[0]
-        };
-
-        tips.push(newTip);
-        saveTips(tips);
-
-        res.json({
-            message: "Tip submitted successfully.",
-            tip: newTip
+// POST new tip (submitted as pending)
+app.post("/api/tips", async (req, res) => {
+    try {
+        const { title, category, content } = req.body;
+        const newTip = new Tip({
+            title,
+            category,
+            content,
+            submittedBy: req.session.userName || 'User',
+            createdAt: new Date().toISOString().split('T')[0],
+            status: 'pending'
         });
+        await newTip.save();
+        res.json({ message: "Tip submitted successfully! It will appear after admin approval.", tip: newTip });
     } catch (error) {
         res.status(400).json({ message: "Failed to submit tip." });
     }
 });
 
-// ============ SAVINGS GOALS API ============
-// Read goals from JSON file
-function readGoals() {
+// PATCH update tip status (admin only)
+app.patch("/api/tips/:id", async (req, res) => {
     try {
-        const data = fs.readFileSync(goalsFilePath, "utf8");
-        return JSON.parse(data);
+        if (!req.session.isAdmin) return res.status(403).json({ message: "Admin access required" });
+        const { status } = req.body;
+        const tip = await Tip.findByIdAndUpdate(req.params.id, { status }, { new: true });
+        if (!tip) return res.status(404).json({ message: "Tip not found" });
+        res.json({ message: "Tip updated!", tip });
     } catch (error) {
-        // If file doesn't exist, create default structure
-        const defaultData = {
-            goals: [],
-            profile: {
-                userName: "User",
-                joinDate: new Date().toISOString().split("T")[0]
-            }
-        };
-        // Make sure data folder exists
-        const dataDir = path.join(__dirname, "data");
-        if (!fs.existsSync(dataDir)) {
-            fs.mkdirSync(dataDir);
-        }
-        fs.writeFileSync(goalsFilePath, JSON.stringify(defaultData, null, 2));
-        return defaultData;
-    }
-}
-
-// Save goals into JSON file
-function saveGoals(data) {
-    fs.writeFileSync(goalsFilePath, JSON.stringify(data, null, 2));
-}
-
-// Get all goals
-app.get("/api/goals", (req, res) => {
-    try {
-        const data = readGoals();
-        res.json(data.goals);
-    } catch (error) {
-        res.status(500).json({ error: "Failed to read goals" });
+        res.status(500).json({ message: "Failed to update tip." });
     }
 });
 
-// Create new goal
-app.post("/api/goals", (req, res) => {
+// GET favourites for logged in user
+app.get("/api/tips/favourites", async (req, res) => {
     try {
-        const data = readGoals();
-        const newGoal = { 
-            ...req.body, 
-            id: generateShortId(), 
-            saved: 0 
-        };
-        data.goals.push(newGoal);
-        saveGoals(data);
-        res.json(newGoal);
+        if (!req.session.userId) return res.status(401).json({ message: "Unauthorized" });
+        const favs = await Favourite.find({ userId: req.session.userId });
+        const tipIds = favs.map(f => f.tipId);
+        const tips = await Tip.find({ _id: { $in: tipIds } });
+        res.json(tips);
     } catch (error) {
-        res.status(500).json({ error: "Failed to create goal" });
+        res.status(500).json({ message: "Failed to load favourites." });
     }
 });
 
-// Helper function to generate short string IDs (like "eWsD8sN")
-function generateShortId() {
-    return Math.random().toString(36).substring(2, 9);
-}
-
-// Update goal
-app.patch("/api/goals/:id", (req, res) => {
+// POST save favourite
+app.post("/api/tips/favourite", async (req, res) => {
     try {
-        const data = readGoals();
-        const id = req.params.id;                   
-        const goalIndex = data.goals.findIndex(g => String(g.id) === id);  
-        
-        if (goalIndex !== -1) {
-            data.goals[goalIndex] = { ...data.goals[goalIndex], ...req.body };
-            saveGoals(data);
-            res.json(data.goals[goalIndex]);
+        if (!req.session.userId) return res.status(401).json({ message: "Unauthorized" });
+        const { tipId } = req.body;
+        const existing = await Favourite.findOne({ userId: req.session.userId, tipId });
+        if (existing) return res.status(400).json({ message: "Already saved." });
+        await Favourite.create({ userId: req.session.userId, tipId });
+        const tip = await Tip.findById(tipId);
+        res.json({ message: "Saved!", tip });
+    } catch (error) {
+        res.status(500).json({ message: "Failed to save favourite." });
+    }
+});
+
+// DELETE remove favourite
+app.delete("/api/tips/favourite/:tipId", async (req, res) => {
+    try {
+        if (!req.session.userId) return res.status(401).json({ message: "Unauthorized" });
+        await Favourite.findOneAndDelete({ userId: req.session.userId, tipId: req.params.tipId });
+        res.json({ message: "Removed!" });
+    } catch (error) {
+        res.status(500).json({ message: "Failed to remove favourite." });
+    }
+});
+
+// ============ SAVINGS GOALS API (MongoDB) ============
+app.use('/api/goals', goalRouter);
+
+// ============ BUDGET API ============
+const Budget = require('./models/Budget');
+const { Tip, Favourite } = require('./models/Tip');
+
+// GET budget data for a user
+app.get('/api/budget/:userId', async (req, res) => {
+    try {
+        let doc = await Budget.findOne({ userId: req.params.userId });
+        if (!doc) doc = await Budget.create({ userId: req.params.userId, budgets: {}, expenses: [] });
+        res.json({ budgets: doc.budgets, expenses: doc.expenses });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to load budget data' });
+    }
+});
+
+// PUT (save) budget data for a user
+app.put('/api/budget/:userId', async (req, res) => {
+    try {
+        const { budgets, expenses } = req.body;
+        let doc = await Budget.findOne({ userId: req.params.userId });
+        if (!doc) {
+            doc = new Budget({ userId: req.params.userId, budgets, expenses });
         } else {
-            res.status(404).json({ error: "Goal not found" });
+            doc.budgets = budgets;
+            doc.expenses = expenses;
+            doc.markModified('budgets');
         }
-    } catch (error) {
-        res.status(500).json({ error: "Failed to update goal" });
-    }
-});
-
-// Delete goal
-app.delete("/api/goals/:id", (req, res) => {
-    try {
-        const data = readGoals();
-        const id = req.params.id;                    // ← keep as string
-        data.goals = data.goals.filter(g => String(g.id) !== id);   // ← compare strings
-        saveGoals(data);
-        res.json({ success: true });
-    } catch (error) {
-        res.status(500).json({ error: "Failed to delete goal" });
-    }
-});
-	
-app.get("/profile", (req, res) => {
-    try {
-        const data = readGoals();
-        res.json(data.profile);
-    } catch (error) {
-        res.status(500).json({ error: "Failed to read profile" });
+        await doc.save();
+        res.json({ message: 'Budget saved successfully' });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to save budget data' });
     }
 });
 
 // Start server
 app.listen(PORT, function() {
     console.log(`Server running at http://localhost:${PORT}`);
-    console.log(`- Profile API: http://localhost:${PORT}/profile`);
-    console.log(`- Goals API: http://localhost:${PORT}/goals`);
-    console.log(`- Tips API: http://localhost:${PORT}/api/tips`);
+    console.log(`- Login: http://localhost:${PORT}/login.html`);
 });

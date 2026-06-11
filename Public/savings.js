@@ -1,10 +1,10 @@
-
 const GoalAPI = {
     //fetch
     async fetchAll() {
         const response = await fetch('/api/goals');
         if(!response.ok){
-            throw new Error(`HTTP error : ${response.status}`);
+            const error = await response.json().catch(()=>({}));
+            throw new Error(error.error || error.message || `HTTP error : ${response.status}`);
         }
         return await response.json();	
     },
@@ -16,7 +16,8 @@ const GoalAPI = {
             body: JSON.stringify(goalData)
         });
         if(!response.ok){
-            throw new Error(`HTTP error : ${response.status}`);
+            const error = await response.json().catch(()=>({}));
+            throw new Error(error.error || error.message || `HTTP error : ${response.status}`);
         }
         return await response.json();
     },
@@ -28,7 +29,8 @@ const GoalAPI = {
             body: JSON.stringify(updateData)
         });
         if(!response.ok){
-            throw new Error(`HTTP error : ${response.status}`);
+            const error = await response.json().catch(()=>({}));
+            throw new Error(error.error || error.message || `HTTP error : ${response.status}`);
         }
         return await response.json();
     },
@@ -38,18 +40,22 @@ const GoalAPI = {
             method: 'DELETE' 
         });
         if(!response.ok){
-            throw new Error(`HTTP error : ${response.status}`);
+            const error = await response.json().catch(()=>({}));
+            throw new Error(error.error || error.message || `HTTP error : ${response.status}`);
         }
     },
+};
 
+const ProfileAPI = {
     async fetchProfile() {
-        const response = await fetch('/profile');
+        const response = await fetch('/api/session');
         if(!response.ok){
             throw new Error(`HTTP error : ${response.status}`);
         }
-        return await response.json();
-    },
-};
+        const data = await response.json();
+        return data.user || {};
+    }
+}
 
 //goal data
 /**
@@ -240,7 +246,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const cardHTML = `
             <div class="col col-12 col-lg-6 p-1 goal-card">
                 <div class="card" 
-                    data-id="${dataHandle(goal.id)}"
+                    data-id="${dataHandle(goal._id)}"
                     data-bs-target="#goal-modal" 
                     data-bs-toggle="modal" 
                     ${(isCompleted? statusC:"")}
@@ -282,7 +288,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="card border-0 shadow-sm near-card" 
                 data-bs-target="#goal-modal" 
                 data-bs-toggle="modal" 
-                data-id="${dataHandle(goal.id)}"
+                data-id="${dataHandle(goal._id)}"
                 style="
                     overflow: hidden;
                     flex-grow: 0;
@@ -313,7 +319,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <li class="list-group-item d-flex justify-content-between align-items-center ${dataHandle(goal.category)}"
                 data-bs-target="#goal-modal" 
                 data-bs-toggle="modal" 
-                data-id="${dataHandle(goal.id)}"
+                data-id="${dataHandle(goal._id)}"
             >
                 <span>${dataHandle(goal.name)}</span>
                 <span class="badge rounded-pill text-bg-dark">
@@ -388,7 +394,7 @@ document.addEventListener('DOMContentLoaded', function () {
             case 'edit':{
                 modalTitle.textContent = "Edit";
                 positiveBtn.textContent = "Apply";
-                negativeBtn.textContent = "delete";
+                negativeBtn.textContent = "Delete";
 
                 //enable
                 const editable = document.querySelectorAll(".editable");
@@ -488,10 +494,10 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderData(goal){
         goalName.value = goal.name;
         goalDeadline.value = goal.deadline;
-        goalTarget.value = goal.target;
-        goalRemaining.value = calRemaining(goal);
+        goalTarget.value = goal.target.toFixed(2);
+        goalRemaining.value = calRemaining(goal) + ' day';
         goalRequired.value = calRequired(goal);
-        goalSaved.value = goal.saved;
+        goalSaved.value = goal.saved.toFixed(2);
         goalsCategory.forEach(radio=>{
             if(radio.value === goal.category){
                 radio.checked = true;
@@ -530,11 +536,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 try {
                     negativeBtn.disabled = true;
                     await GoalAPI.delete(currentEditingId);
-                    goalsList = await GoalAPI.fetchAll();
+                    goalsList = goalsList.filter(g => String(g._id) !== String(currentEditingId))
+                    //goalsList = await GoalAPI.fetchAll();
                     renderAll(goalsList);
                     modalInstance.hide();
                 } catch (error) {
-                    alert("Failed");
+                    showToast("Failed to delete goal.");
                     console.error("Failed to delete data:",error);
                 }finally{
                     negativeBtn.disabled = false;
@@ -553,15 +560,20 @@ document.addEventListener('DOMContentLoaded', function () {
             if(!newData) return;
             try {
                 positiveBtn.disabled = true;
-                if(currentMode === 'edit')
-                    await GoalAPI.update(currentEditingId, newData);
-                if(currentMode === 'add')
-                    await GoalAPI.create({ ...newData, saved: 0 });
-                goalsList = await GoalAPI.fetchAll();
+                if(currentMode === 'edit'){
+                    const result = await GoalAPI.update(currentEditingId, newData);
+                    const index = goalsList.findIndex(g => String(g._id) === String(currentEditingId));
+                    goalsList[index] = result.data;
+                }
+                if(currentMode === 'add'){
+                    const result = await GoalAPI.create({ ...newData, saved: 0 });
+                    goalsList.push(result.data);
+                }
+                //goalsList = await GoalAPI.fetchAll();
                 renderAll(goalsList);
                 modalInstance.hide();
             } catch (error) {
-                alert("Failed");
+                showToast("Failed: "+error.message);
                 console.error("Failed to update data:",error);
             }finally{
                 positiveBtn.disabled = false;
@@ -582,7 +594,7 @@ document.addEventListener('DOMContentLoaded', function () {
             currentEditingId = goalId; //set
         }
 
-        let goal = goalsList.find(g => String(g.id) === String(currentEditingId));
+        let goal = goalsList.find(g => String(g._id) === String(currentEditingId));
 
         switch(mode){
             case 'add':{
@@ -626,7 +638,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 type : type.value
             };
         }else{
-            alert("Invalid Data");
+            showToast("Invalid Data. Please fill in all fields.");
         }
     }
     
@@ -640,7 +652,7 @@ document.addEventListener('DOMContentLoaded', function () {
         container.innerHTML = '<option selected disabled>Select a goal</option>';
     
         goalsList.forEach(goal => {
-            const optionHTML = `<option value="${dataHandle(goal.id)}">${dataHandle(goal.name)} need ${calRequired(goal)}</option>`;
+            const optionHTML = `<option value="${dataHandle(goal._id)}">${dataHandle(goal.name)} need ${calRequired(goal)}</option>`;
             container.insertAdjacentHTML('beforeend', optionHTML);
         });
     }
@@ -654,23 +666,25 @@ document.addEventListener('DOMContentLoaded', function () {
         const budget = parseFloat(budgetContainer.value);
         //validate
         if(isNaN(budget) || !(selectedId) || budget<0){
-            alert('Invalid Input!')
+            showToast('Invalid Input!')
         }else{
             try{
                 manualSavedBtn.disabled = true;
-                let goal = goalsList.find(g => String(g.id) === String(selectedId));
-                if(goal != null){
-                    const final = Math.min(goal.target,goal.saved+budget);
-                    if(final >= goal.target){
-                        alert('Goal completed!');
+                const index = goalsList.findIndex(g => String(g._id) === String(selectedId));
+                if(index !== -1){
+                    const final = Math.min(goalsList[index].target,goalsList[index].saved+budget);
+                    if(final >= goalsList[index].target){
+                        showToast('Goal completed! 🎉');
                     }
-                    await GoalAPI.update(selectedId,{saved: final});
-
+                    const result = await GoalAPI.update(selectedId,{saved: final});
+                    if(result){
+                        goalsList[index] = result.data;
+                    }
                 }
-                goalsList = await GoalAPI.fetchAll();
+                //goalsList = await GoalAPI.fetchAll();
                 renderAll(goalsList);
             }catch(error){
-                alert("Faled");
+                showToast("Failed to save changes: "+error.message);
                 console.error("Failed to save:", error);
             }finally{
                 manualSavedBtn.disabled = false;
@@ -681,7 +695,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     async function initialize() {
         try {
-            const [goalData,userData] = await Promise.all([GoalAPI.fetchAll(),GoalAPI.fetchProfile()]);
+            const [goalData,userData] = await Promise.all([GoalAPI.fetchAll(),ProfileAPI.fetchProfile()]);
             goalsList = goalData;
             userProfile = userData;
             renderAll(goalsList);
@@ -693,3 +707,28 @@ document.addEventListener('DOMContentLoaded', function () {
 
     initialize();
 });
+
+// ── TOAST NOTIFICATION ───────────────────────────────────────────────────────
+function showToast(message) {
+    const existing = document.getElementById('fz-toast');
+    if (existing) existing.remove();
+
+    const toast = document.createElement('div');
+    toast.id = 'fz-toast';
+    toast.textContent = message;
+    toast.style.cssText = `
+        position: fixed; bottom: 30px; right: 30px;
+        background: #3C5227; color: #FBD3AC;
+        padding: 12px 20px; border-radius: 10px;
+        font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+        z-index: 9999; opacity: 0;
+        transition: opacity 0.3s ease;
+    `;
+    document.body.appendChild(toast);
+    setTimeout(function () { toast.style.opacity = '1'; }, 10);
+    setTimeout(function () {
+        toast.style.opacity = '0';
+        setTimeout(function () { toast.remove(); }, 300);
+    }, 2500);
+}

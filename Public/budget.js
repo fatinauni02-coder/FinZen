@@ -1,82 +1,120 @@
-// ── DATA STORE ──────────────────────────────────────────
-// budgets: { Food: 500, Transport: 200, ... }
-// expenses: [ { id, title, category, amount }, ... ]
+// budget.js
 
-let budgets = JSON.parse(localStorage.getItem('fz_budgets')) || {};
-let expenses = JSON.parse(localStorage.getItem('fz_expenses')) || [];
+// ── DATA (stored in memory per session, saved to backend) ──
+let budgets = {};
+let expenses = [];
 
-function saveBudgets() {
-    localStorage.setItem('fz_budgets', JSON.stringify(budgets));
+// ── GET CURRENT USER ────────────────────────────────────────
+function getCurrentUser() {
+    const user = localStorage.getItem('user');
+    if (!user) {
+        window.location.href = 'login.html';
+        return null;
+    }
+    return JSON.parse(user);
 }
-function saveExpenses() {
-    localStorage.setItem('fz_expenses', JSON.stringify(expenses));
+
+// ── LOAD BUDGET DATA FROM BACKEND ───────────────────────────
+async function loadBudgetData() {
+    const user = getCurrentUser();
+    if (!user) return;
+
+    try {
+        const res = await fetch(`/api/budget/${user.id}`);
+        if (!res.ok) throw new Error('Failed to load budget data');
+        const data = await res.json();
+        budgets = data.budgets || {};
+        expenses = data.expenses || [];
+        renderExpenseTable();
+        renderSummary();
+    } catch (err) {
+        console.error('Error loading budget data:', err);
+        // Fall back to localStorage if backend fails
+        budgets = JSON.parse(localStorage.getItem('fz_budgets')) || {};
+        expenses = JSON.parse(localStorage.getItem('fz_expenses')) || [];
+        renderExpenseTable();
+        renderSummary();
+    }
 }
 
-// ── ON PAGE LOAD ─────────────────────────────────────────
+// ── SAVE BUDGET TO BACKEND ──────────────────────────────────
+async function saveBudgetToBackend() {
+    const user = getCurrentUser();
+    if (!user) return;
+
+    try {
+        await fetch(`/api/budget/${user.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ budgets, expenses })
+        });
+    } catch (err) {
+        console.error('Error saving budget:', err);
+        // Fallback to localStorage
+        localStorage.setItem('fz_budgets', JSON.stringify(budgets));
+        localStorage.setItem('fz_expenses', JSON.stringify(expenses));
+    }
+}
+
+// ── ON PAGE LOAD ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', function () {
-    renderExpenseTable();
-    renderSummary();
+    if (!localStorage.getItem('user')) {
+        window.location.href = 'login.html';
+        return;
+    }
 
-    // ── SET BUDGET FORM ──────────────────────────────────
-    document.getElementById('budgetForm').addEventListener('submit', function (e) {
+    loadBudgetData();
+
+    // ── SET BUDGET FORM ──────────────────────────────────────
+    document.getElementById('budgetForm').addEventListener('submit', async function (e) {
         e.preventDefault();
 
         const category = document.getElementById('budgetCategory').value;
         const amount = parseFloat(document.getElementById('budgetAmount').value);
 
         if (!amount || amount <= 0) {
-            alert('Please enter a valid budget amount.');
+            showToast('Please enter a valid budget amount.');
             return;
         }
 
         budgets[category] = amount;
-        saveBudgets();
+        await saveBudgetToBackend();
         renderSummary();
-
-        // Show feedback
         showToast(`Budget for ${category} set to RM ${amount.toFixed(2)}`);
-
-        // Reset amount field only
         document.getElementById('budgetAmount').value = '';
     });
 
-    // ── ADD EXPENSE FORM ─────────────────────────────────
-    document.getElementById('expenseForm').addEventListener('submit', function (e) {
+    // ── ADD EXPENSE FORM ─────────────────────────────────────
+    document.getElementById('expenseForm').addEventListener('submit', async function (e) {
         e.preventDefault();
 
         const title = document.getElementById('expenseTitle').value.trim();
         const amount = parseFloat(document.getElementById('expenseAmount').value);
         const category = document.getElementById('expenseCategory').value;
 
-        if (!title) {
-            alert('Please enter an expense title.');
-            return;
-        }
-        if (!amount || amount <= 0) {
-            alert('Please enter a valid amount.');
-            return;
-        }
+        if (!title) { showToast('Please enter an expense title.'); return; }
+        if (!amount || amount <= 0) { showToast('Please enter a valid amount.'); return; }
 
-        const expense = {
-            id: Date.now(),
-            title,
-            category,
-            amount
-        };
-
+        const expense = { id: Date.now(), title, category, amount };
         expenses.push(expense);
-        saveExpenses();
+        await saveBudgetToBackend();
         renderExpenseTable();
         renderSummary();
-
         showToast(`Added: ${title} (RM ${amount.toFixed(2)})`);
-
-        // Reset form
         document.getElementById('expenseForm').reset();
     });
 });
 
-// ── RENDER EXPENSE TABLE ─────────────────────────────────
+// ── DELETE EXPENSE ───────────────────────────────────────────
+async function deleteExpense(id) {
+    if (!confirm('Delete this expense?')) return;
+    expenses = expenses.filter(function (e) { return e.id !== id; });
+    await saveBudgetToBackend();
+    renderExpenseTable();
+    renderSummary();
+}
+
+// ── RENDER EXPENSE TABLE ─────────────────────────────────────
 function renderExpenseTable() {
     const tbody = document.getElementById('expenseTable');
     tbody.innerHTML = '';
@@ -105,62 +143,38 @@ function renderExpenseTable() {
     });
 }
 
-// ── DELETE EXPENSE ───────────────────────────────────────
-function deleteExpense(id) {
-    if (!confirm('Delete this expense?')) return;
-    expenses = expenses.filter(function (e) { return e.id !== id; });
-    saveExpenses();
-    renderExpenseTable();
-    renderSummary();
-}
-
-// ── RENDER SUMMARY ───────────────────────────────────────
+// ── RENDER SUMMARY ───────────────────────────────────────────
 function renderSummary() {
     const section = document.getElementById('summarySection');
     const categories = ['Food', 'Transport', 'Shopping', 'Bills', 'Entertainment'];
 
-    // Calculate spent per category
     const spent = {};
     categories.forEach(function (cat) { spent[cat] = 0; });
     expenses.forEach(function (exp) {
-        if (spent[exp.category] !== undefined) {
-            spent[exp.category] += exp.amount;
-        }
+        if (spent[exp.category] !== undefined) spent[exp.category] += exp.amount;
     });
 
-    // Total row
-    const totalBudget = categories.reduce(function (sum, cat) {
-        return sum + (budgets[cat] || 0);
-    }, 0);
-    const totalSpent = categories.reduce(function (sum, cat) {
-        return sum + spent[cat];
-    }, 0);
+    const totalBudget = categories.reduce(function (sum, cat) { return sum + (budgets[cat] || 0); }, 0);
+    const totalSpent = categories.reduce(function (sum, cat) { return sum + spent[cat]; }, 0);
     const totalLeft = totalBudget - totalSpent;
 
-    let html = '';
-
-    // Only show categories that have a budget OR have expenses
-    const activeCategories = categories.filter(function (cat) {
-        return budgets[cat] || spent[cat] > 0;
-    });
+    const activeCategories = categories.filter(function (cat) { return budgets[cat] || spent[cat] > 0; });
 
     if (activeCategories.length === 0) {
-        html = `<p style="color:#6b7c5a; text-align:center; padding:10px;">
-                    Set a budget above to see your summary here.
-                </p>`;
-        section.innerHTML = html;
+        section.innerHTML = `<p style="color:#6b7c5a; text-align:center; padding:10px;">Set a budget above to see your summary here.</p>`;
         return;
     }
 
+    let html = '';
     activeCategories.forEach(function (cat) {
         const budget = budgets[cat] || 0;
         const spentAmt = spent[cat];
         const left = budget - spentAmt;
         const pct = budget > 0 ? Math.min((spentAmt / budget) * 100, 100) : 0;
 
-        let barColor = '#9AAB64';        // green — safe
-        if (pct >= 100) barColor = '#AA333C';   // red — over budget
-        else if (pct >= 75) barColor = '#c4824a'; // orange — warning
+        let barColor = '#9AAB64';
+        if (pct >= 100) barColor = '#AA333C';
+        else if (pct >= 75) barColor = '#c4824a';
 
         const overBudget = spentAmt > budget && budget > 0;
 
@@ -188,7 +202,6 @@ function renderSummary() {
         </div>`;
     });
 
-    // Total summary
     html += `
     <div class="summary-total">
         <span>Total</span>
@@ -204,9 +217,8 @@ function renderSummary() {
     section.innerHTML = html;
 }
 
-// ── TOAST NOTIFICATION ───────────────────────────────────
+// ── TOAST ────────────────────────────────────────────────────
 function showToast(message) {
-    // Remove existing toast if any
     const existing = document.getElementById('fz-toast');
     if (existing) existing.remove();
 
@@ -223,17 +235,14 @@ function showToast(message) {
         transition: opacity 0.3s ease;
     `;
     document.body.appendChild(toast);
-
-    // Fade in
     setTimeout(function () { toast.style.opacity = '1'; }, 10);
-    // Fade out after 2.5s
     setTimeout(function () {
         toast.style.opacity = '0';
         setTimeout(function () { toast.remove(); }, 300);
     }, 2500);
 }
 
-// ── HELPER ───────────────────────────────────────────────
+// ── HELPER ───────────────────────────────────────────────────
 function escapeHTML(str) {
     return str
         .replace(/&/g, '&amp;')

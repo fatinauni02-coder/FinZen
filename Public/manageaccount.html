@@ -8,29 +8,76 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <style>
+        .section-card {
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .section-head {
+            background: linear-gradient(135deg, #3C5227, #2d3e1e);
+            padding: 15px 20px;
+            color: white;
+        }
+        .section-head h2 {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+        .section-body {
+            padding: 20px;
+        }
+        .btn-moss {
+            background: #3C5227;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .btn-moss:hover {
+            background: #2d3e1e;
+            color: white;
+        }
+        .btn-auburn {
+            background: #AA333C;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .btn-auburn:hover {
+            background: #8f2a31;
+            color: white;
+        }
+        .form-control:focus {
+            border-color: #3C5227;
+            box-shadow: 0 0 0 0.2rem rgba(60,82,39,0.25);
+        }
+    </style>
 </head>
 
 <body>
 
     <!-- NAVBAR -->
     <nav class="topnav"> 
-		<a class="nav-brand" href="index.html">FinZen</a>
-			<button class="nav-toggle" id="navToggle" aria-label="Toggle menu">
-				<span></span>
-				<span></span>
-				<span></span>
-			</button>
+        <a class="nav-brand" href="index.html">FinZen</a>
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle menu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
 
-		<div class="nav-links" id="navLinks">
-			<a href="index.html">Home</a>
-			<a href="budget.html">Budget</a>
-			<a href="savings.html">Savings</a>
-			<a href="tips.html">Tips</a>
-			<a href="profile.html">Profile</a>
-			<a href="admin.html">Admin</a>
-			<a href="login.html" class="btn-login">Login</a>
-		</div>
-	</nav>
+        <div class="nav-links" id="navLinks">
+            <a href="index.html">Home</a>
+            <a href="budget.html">Budget</a>
+            <a href="savings.html">Savings</a>
+            <a href="tips.html">Tips</a>
+            <a href="profile.html">Profile</a>
+            <a href="admin.html">Admin</a>
+            <a href="login.html" class="btn-login">Login</a>
+        </div>
+    </nav>
 
     <!-- PAGE HEADER -->
     <div class="container mt-4">
@@ -42,7 +89,7 @@
     <main style="max-width: 800px; margin: 0 auto; padding: 20px 20px 40px;">
 
         <!-- Profile Information -->
-        <div class="section-card" style="padding: 0; margin-bottom: 25px;">
+        <div class="section-card" style="margin-bottom: 25px;">
             <div class="section-head">
                 <h2><i class="bi bi-person-circle"></i> Profile Information</h2>
             </div>
@@ -56,44 +103,54 @@
                         <small style="color: #6b7c5a;">Profile Picture</small>
                     </div>
                     <div style="flex: 1;">
-                        <h3 id="displayName" style="color: #3C5227; margin-bottom: 5px;">Ahmad Ali</h3>
-                        <p id="displayEmail" style="color: #6b7c5a; margin-bottom: 5px;">ahmadali@gmail.com</p>
-                        <p id="displayMemberSince" style="color: #6b7c5a; font-size: 0.8rem;">Member since: 2025-01-01</p>
+                        <h3 id="displayName" style="color: #3C5227; margin-bottom: 5px;">Loading...</h3>
+                        <p id="displayEmail" style="color: #6b7c5a; margin-bottom: 5px;">Loading...</p>
+                        <p id="displayPhone" style="color: #6b7c5a; margin-bottom: 5px;">Loading...</p>
+                        <p id="displayMemberSince" style="color: #6b7c5a; font-size: 0.8rem;">Member since: Loading...</p>
+                        <p id="displayBio" style="color: #6b7c5a; font-style: italic; font-size: 0.9rem;"></p>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Edit Profile -->
-        <div class="section-card" style="padding: 0; margin-bottom: 25px;">
+        <div class="section-card" style="margin-bottom: 25px;">
             <div class="section-head">
                 <h2><i class="bi bi-pencil-square"></i> Edit Profile</h2>
             </div>
             <div class="section-body">
-                <form id="editProfileForm" onsubmit="updateProfile(event)">
+                <form id="editProfileForm">
                     <div style="margin-bottom: 20px;">
-                        <label for="editUsername" class="form-label">Full Name</label>
-                        <input type="text" class="form-control" id="editUsername" placeholder="Enter full name" required>
+                        <label for="editFullname" class="form-label">Full Name</label>
+                        <input type="text" class="form-control" id="editFullname" placeholder="Enter full name" required>
                     </div>
                     <div style="margin-bottom: 20px;">
                         <label for="editEmail" class="form-label">Email Address</label>
                         <input type="email" class="form-control" id="editEmail" placeholder="your@gmail.com" required>
                     </div>
+                    <div style="margin-bottom: 20px;">
+                        <label for="editPhone" class="form-label">Phone Number</label>
+                        <input type="tel" class="form-control" id="editPhone" placeholder="012-3456789">
+                    </div>
+                    <div style="margin-bottom: 20px;">
+                        <label for="editBio" class="form-label">Bio</label>
+                        <input type="text" class="form-control" id="editBio" placeholder="Tell us about yourself">
+                    </div>
                     <div style="display: flex; gap: 15px; flex-wrap: wrap;">
-                        <button type="submit" class="btn-moss" style="flex: 1; padding: 12px; cursor: pointer;">Update Profile</button>
-                        <button type="reset" class="btn-auburn" style="flex: 1; padding: 12px; cursor: pointer; background: #6b7c5a;">Reset</button>
+                        <button type="submit" class="btn-moss" style="flex: 1; padding: 12px;">Update Profile</button>
+                        <button type="reset" class="btn-auburn" style="flex: 1; padding: 12px; background: #6b7c5a;">Reset</button>
                     </div>
                 </form>
             </div>
         </div>
 
         <!-- Change Password -->
-        <div class="section-card" style="padding: 0; margin-bottom: 25px;">
+        <div class="section-card" style="margin-bottom: 25px;">
             <div class="section-head">
                 <h2><i class="bi bi-lock"></i> Change Password</h2>
             </div>
             <div class="section-body">
-                <form id="changePasswordForm" onsubmit="changePassword(event)">
+                <form id="changePasswordForm">
                     <div style="margin-bottom: 20px;">
                         <label for="currentPassword" class="form-label">Current Password</label>
                         <input type="password" class="form-control" id="currentPassword" placeholder="Enter current password" required>
@@ -107,19 +164,19 @@
                         <label for="confirmNewPassword" class="form-label">Confirm New Password</label>
                         <input type="password" class="form-control" id="confirmNewPassword" placeholder="Re-enter new password" required>
                     </div>
-                    <button type="submit" class="btn-moss" style="width: 100%; padding: 12px; cursor: pointer;">Change Password</button>
+                    <button type="submit" class="btn-moss" style="width: 100%; padding: 12px;">Change Password</button>
                 </form>
             </div>
         </div>
 
         <!-- Delete Account -->
-        <div class="section-card" style="padding: 0; margin-bottom: 25px;">
+        <div class="section-card" style="margin-bottom: 25px;">
             <div class="section-head" style="background: linear-gradient(135deg, #AA333C, #8f2a31);">
                 <h2><i class="bi bi-trash"></i> Danger Zone</h2>
             </div>
             <div class="section-body">
                 <p style="color: #6b7c5a; font-size: 0.9rem; margin-bottom: 15px;">Once you delete your account, all your data will be permanently removed. This action cannot be undone.</p>
-                <button id="deleteAccountBtn" class="btn-auburn" style="width: 100%; padding: 12px; cursor: pointer;" onclick="deleteAccount()">
+                <button id="deleteAccountBtn" class="btn-auburn" style="width: 100%; padding: 12px;">
                     <i class="bi bi-trash"></i> Delete My Account
                 </button>
             </div>
@@ -127,66 +184,19 @@
 
         <!-- Logout -->
         <div style="text-align: center; margin-top: 10px;">
-            <button onclick="logout()" style="background: transparent; border: 1.5px solid #AA333C; color: #AA333C; padding: 12px 40px; border-radius: 40px; cursor: pointer; font-size: 1rem; font-weight: 600; transition: all 0.2s;"
-                onmouseover="this.style.background='#AA333C';this.style.color='white';"
-                onmouseout="this.style.background='transparent';this.style.color='#AA333C';">
+            <button onclick="logout()" style="background: transparent; border: 1.5px solid #AA333C; color: #AA333C; padding: 12px 40px; border-radius: 40px; cursor: pointer; font-size: 1rem; font-weight: 600;">
                 <i class="bi bi-box-arrow-right"></i> Logout
             </button>
         </div>
 
     </main>
 
-    <!-- FOOTER -->
     <footer>
         <p style="margin: 0;">© 2026 FinZen &nbsp;·&nbsp; WIF2003 Web Programming &nbsp;·&nbsp; Team 10</p>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-	
-		document.getElementById('navToggle').addEventListener('click', function() {
-		document.getElementById('navLinks').classList.toggle('open');
-	  });
-	  
-        function updateProfile(e) {
-            e.preventDefault();
-            const name = document.getElementById('editUsername').value;
-            const email = document.getElementById('editEmail').value;
-            document.getElementById('displayName').textContent = name;
-            document.getElementById('displayEmail').textContent = email;
-            alert('Profile updated successfully!');
-        }
-
-        function changePassword(e) {
-            e.preventDefault();
-            const newPass = document.getElementById('newPassword').value;
-            const confirmPass = document.getElementById('confirmNewPassword').value;
-            if (newPass.length < 8) {
-                alert('Password must be at least 8 characters!');
-                return;
-            }
-            if (newPass !== confirmPass) {
-                alert('Passwords do not match!');
-                return;
-            }
-            alert('Password changed successfully!');
-            document.getElementById('changePasswordForm').reset();
-        }
-
-        function deleteAccount() {
-            if (confirm('Are you sure you want to delete your account? This cannot be undone!')) {
-                alert('Account deleted successfully!');
-                window.location.href = 'index.html';
-            }
-        }
-
-        function logout() {
-            if (confirm('Are you sure you want to logout?')) {
-                alert('You have been logged out!');
-                window.location.href = 'login.html';
-            }
-        }
-    </script>
+    <script src="manageaccount.js"></script>
 
 </body>
 </html>

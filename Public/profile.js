@@ -1,102 +1,125 @@
-const nameDisplay = document.querySelector("#userName");
-const emailDisplay = document.querySelector("#userEmail");
-const phoneDisplay = document.querySelector("#userPhone");
-const summaryDisplay = document.querySelector("#financialSummary");
+// profile.js
 
-// Input fields from the form
+const userNameDisplay = document.querySelector("#userName");
+const userEmailDisplay = document.querySelector("#userEmail");
+const userPhoneDisplay = document.querySelector("#userPhone");
+const financialSummaryDisplay = document.querySelector("#financialSummary");
+
 const nameInput = document.querySelector("#nameInput");
 const emailInput = document.querySelector("#emailInput");
 const phoneInput = document.querySelector("#phoneInput");
 const passwordInput = document.querySelector("#passwordInput");
+const bioInput = document.querySelector("#bioInput");
+const userBioDisplay = document.querySelector("#userBio");
 
 const profileForm = document.querySelector("#profileForm");
 
+// Get current user from localStorage (set during login)
+function getCurrentUser() {
+    const user = localStorage.getItem('user');
+    if (!user) {
+        window.location.href = 'login.html';
+        return null;
+    }
+    return JSON.parse(user);
+}
+
+// Load profile data from backend
 async function loadProfile() {
+    const user = getCurrentUser();
+    if (!user) return;
+
     try {
-        const res = await fetch("/profile");
-        
-        if (!res.ok) {
-            throw new Error(`HTTP error! status: ${res.status}`);
+        const response = await fetch(`/api/user/${user.id}`);
+
+        if (response.status === 401 || response.status === 403) {
+            localStorage.removeItem('user');
+            window.location.href = 'login.html';
+            return;
         }
-        
-        const data = await res.json();
 
-        // Update display elements with data from backend
-        nameDisplay.textContent = data.name || "Not set";
-        emailDisplay.textContent = data.email || "Not set";
-        phoneDisplay.textContent = data.phone || "Not set";
-        summaryDisplay.textContent = data.summary || "Savings: RM0 | Active Goals: 0";
+        if (!response.ok) throw new Error('Failed to load profile');
 
-        // Populate form inputs for editing
-        nameInput.value = data.name || "";
-        emailInput.value = data.email || "";
-        phoneInput.value = data.phone || "";
-        
+        const data = await response.json();
+
+        userNameDisplay.textContent = data.name || 'Not set';
+        // Update profile picture
+        const profilePicImg = document.getElementById('profilePicImg');
+        if (profilePicImg && data.profilePic) profilePicImg.src = data.profilePic;
+        userEmailDisplay.textContent = data.email || 'Not set';
+        userPhoneDisplay.textContent = data.phone || 'Not set';
+        if (userBioDisplay) userBioDisplay.textContent = data.bio || '';
+        if (bioInput) bioInput.value = data.bio || '';
+        financialSummaryDisplay.textContent = `Savings: RM0 | Active Goals: 0`;
+
+        nameInput.value = data.name || '';
+        emailInput.value = data.email || '';
+        phoneInput.value = data.phone || '';
+
+        localStorage.setItem('user', JSON.stringify({ ...user, ...data }));
+
     } catch (error) {
-        console.error("Failed to load profile:", error);
-        nameDisplay.textContent = "Error loading profile";
-        emailDisplay.textContent = "Please check your connection";
-        phoneDisplay.textContent = "";
-        summaryDisplay.textContent = "Unable to load data";
+        console.error('Failed to load profile:', error);
+        userNameDisplay.textContent = 'Error loading profile';
+        userEmailDisplay.textContent = 'Please check your connection';
     }
 }
 
-profileForm.addEventListener("submit", async (e) => {
+// Update profile
+profileForm.addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    const data = {
-        name: nameInput.value,
-        email: emailInput.value,
-        phone: phoneInput.value,
-        password: passwordInput.value
+    const user = getCurrentUser();
+    if (!user) return;
+
+    const updateData = {
+        name: nameInput.value.trim(),
+        email: emailInput.value.trim(),
+        phone: phoneInput.value.trim(),
+        bio: bioInput ? bioInput.value.trim() : ''
     };
 
+    if (passwordInput.value.trim()) {
+        if (passwordInput.value.trim().length < 8) {
+            alert('Password must be at least 8 characters');
+            return;
+        }
+        updateData.password = passwordInput.value.trim();
+    }
+
+    const btn = profileForm.querySelector('button[type="submit"]');
+    btn.textContent = 'Updating...';
+    btn.disabled = true;
+
     try {
-        const res = await fetch("/update-profile", {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify(data)
+        const response = await fetch(`/api/user/${user.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updateData)
         });
 
-        if (!res.ok) {
-            throw new Error(`HTTP error! status: ${res.status}`);
-        }
+        const result = await response.json();
 
-        const result = await res.json();
-        
-        // Clear password field after update
-        passwordInput.value = "";
-        
-        // Reload to update display with new data
+        if (!response.ok) throw new Error(result.error || 'Update failed');
+
+        passwordInput.value = '';
         await loadProfile();
-        
-        alert(result.message || "Profile updated successfully!");
-        
+        alert('Profile updated successfully!');
+
     } catch (error) {
-        console.error("Failed to update profile:", error);
-        alert("Failed to update profile. Please try again.");
+        console.error('Failed to update profile:', error);
+        alert('Failed to update profile: ' + error.message);
+    } finally {
+        btn.textContent = 'Update Profile';
+        btn.disabled = false;
     }
 });
 
-document.querySelector("#deleteBtn").addEventListener("click", async () => {
-    if (confirm("Are you sure you want to delete your account? This action cannot be undone.")) {
-        try {
-            const res = await fetch("/user", { method: "DELETE" });
-            
-            if (!res.ok) {
-                throw new Error(`HTTP error! status: ${res.status}`);
-            }
-            
-            const result = await res.json();
-            alert(result.message || "Account deleted successfully");
-            window.location.href = "login.html";
-            
-        } catch (error) {
-            console.error("Failed to delete account:", error);
-            alert("Failed to delete account. Please try again.");
-        }
+// Initialize
+document.addEventListener('DOMContentLoaded', () => {
+    if (!localStorage.getItem('user')) {
+        window.location.href = 'login.html';
+        return;
     }
+    loadProfile();
 });
-
-// Load profile data when page loads
-loadProfile();
