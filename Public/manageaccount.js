@@ -1,3 +1,26 @@
+function showToast(message) {
+    const existing = document.getElementById('fz-toast');
+    if (existing) existing.remove();
+    const toast = document.createElement('div');
+    toast.id = 'fz-toast';
+    toast.textContent = message;
+    toast.style.cssText = `
+        position: fixed; bottom: 30px; right: 30px;
+        background: #3C5227; color: #FBD3AC;
+        padding: 12px 20px; border-radius: 10px;
+        font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+        z-index: 9999; opacity: 0;
+        transition: opacity 0.3s ease;
+    `;
+    document.body.appendChild(toast);
+    setTimeout(() => { toast.style.opacity = '1'; }, 10);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => { toast.remove(); }, 300);
+    }, 2500);
+}
+
 // manageaccount.js
 
 // Get current user from localStorage

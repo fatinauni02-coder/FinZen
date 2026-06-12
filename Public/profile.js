@@ -50,7 +50,16 @@ async function loadProfile() {
         userPhoneDisplay.textContent = data.phone || 'Not set';
         if (userBioDisplay) userBioDisplay.textContent = data.bio || '';
         if (bioInput) bioInput.value = data.bio || '';
-        financialSummaryDisplay.textContent = `Savings: RM0 | Active Goals: 0`;
+        // Fetch real savings and goals data
+        try {
+            const goalsRes = await fetch("/api/goals");
+            const goals = await goalsRes.json();
+            const totalSaved = Array.isArray(goals) ? goals.reduce((sum, g) => sum + (g.saved || 0), 0) : 0;
+            const activeGoals = Array.isArray(goals) ? goals.filter(g => g.saved < g.target).length : 0;
+            financialSummaryDisplay.textContent = `Savings: RM${totalSaved.toFixed(2)} | Active Goals: ${activeGoals}`;
+        } catch (err) {
+            financialSummaryDisplay.textContent = 'Savings: RM0 | Active Goals: 0';
+        }
 
         nameInput.value = data.name || '';
         emailInput.value = data.email || '';

@@ -2,6 +2,9 @@
 const session = require('express-session');
 const bcrypt = require('bcrypt');
 const User = require('./models/User');
+const Budget = require('./models/Budget');
+const Goal = require('./models/Goal');
+const { Favourite } = require('./models/Tip');
 
 function setupAuth(app) {
     // Session middleware
@@ -10,7 +13,7 @@ function setupAuth(app) {
         resave: false,
         saveUninitialized: false,
         cookie: {
-            maxAge: 30 * 60 * 1000, // 30 minutes
+            maxAge: 30 * 60 * 1000,
             httpOnly: true
         }
     }));
@@ -53,7 +56,7 @@ function setupAuth(app) {
                 email,
                 password: hashedPassword,
                 phone: phone || '',
-                isAdmin: email === 'admin@finzen.com',
+                isAdmin: false,
                 profilePic: `https://randomuser.me/api/portraits/${Math.random() > 0.5 ? 'men' : 'women'}/${Math.floor(Math.random() * 50) + 1}.jpg`
             });
 
@@ -85,7 +88,6 @@ function setupAuth(app) {
                 return res.status(401).json({ error: 'Invalid email or password' });
             }
 
-            // Set session
             req.session.userId = user._id;
             req.session.userEmail = user.email;
             req.session.userName = user.name;
@@ -169,24 +171,26 @@ function setupAuth(app) {
                 return res.status(403).json({ error: 'Not authorized' });
             }
 
-            const { name, email, phone, bio, password } = req.body;
+            const { name, email, phone, bio, password, profilePic } = req.body;
             const updates = {};
 
             if (name) updates.name = name;
             if (email) updates.email = email;
             if (phone) updates.phone = phone;
             if (bio) updates.bio = bio;
+            if (profilePic) updates.profilePic = profilePic;
             if (password && password.length >= 8) {
                 updates.password = await bcrypt.hash(password, 10);
             }
 
-            await User.findByIdAndUpdate(req.params.id, updates);
+            const updatedUser = await User.findByIdAndUpdate(req.params.id, updates, { new: true });
+            console.log('Profile update for', req.params.id, '- Updates:', updates);
+            console.log('Updated user profilePic:', updatedUser ? updatedUser.profilePic : 'USER NOT FOUND');
 
-            // Update session if own profile
             if (name) req.session.userName = name;
             if (email) req.session.userEmail = email;
 
-            res.json({ message: 'Profile updated successfully' });
+            res.json({ message: 'Profile updated successfully', user: updatedUser });
         } catch (error) {
             res.status(500).json({ error: 'Failed to update profile' });
         }
@@ -202,7 +206,6 @@ function setupAuth(app) {
 
             const userId = req.params.id;
 
-            // Delete user and all related data
             await User.findByIdAndDelete(userId);
             await Budget.findOneAndDelete({ userId });
             await Goal.deleteMany({ userId });
