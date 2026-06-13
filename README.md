@@ -26,7 +26,9 @@ FinZen is a full-stack personal finance web application that helps young adults 
 **Backend**
 - Node.js
 - Express.js
-- JSON (data storage)
+- MongoDB Atlas (Mongoose)
+- express-session (authentication)
+- bcrypt (password hashing)
 
 ---
 
@@ -37,12 +39,12 @@ FinZen is a full-stack personal finance web application that helps young adults 
 
 2. Clone this repository
 ```bash
-   git clone https://github.com/yourusername/finzen.git
+   git clone https://github.com/fatinauni02-coder/FinZen.git
 ```
 
 3. Navigate into the project folder
 ```bash
-   cd finzen
+   cd FinZen
 ```
 
 4. Install dependencies
@@ -50,47 +52,74 @@ FinZen is a full-stack personal finance web application that helps young adults 
    npm install
 ```
 
-5. Start the server
+5. Set up environment variables
+
+   Create a `.env` file in the root folder (use `.env.example` as a template):
+```bash
+   PORT=3000
+   MONGODB_URI=your_mongodb_connection_string_here
+```
+
+   > ⚠️ Never commit your `.env` file. It's already excluded via `.gitignore`.
+
+6. Start the server
 ```bash
    node app.js
 ```
 
-6. Open your browser and go to
+7. Open your browser and go to
 http://localhost:3000
+
+---
+
+## 🗄️ Accessing the MongoDB Database
+
+FinZen uses **MongoDB Atlas** as its database. To view or manage the data:
+
+1. Download and install **[MongoDB Compass](https://www.mongodb.com/products/compass)**
+2. Open Compass and paste your connection string (the same value as `MONGODB_URI` in your `.env` file)
+3. Click **Connect**
+4. Navigate to the **`finzen`** database — you'll see the following collections:
+   - `users` — registered user accounts (passwords are hashed with bcrypt)
+   - `budgets` — each user's monthly budget and expense records
+   - `goals` — savings goals per user
+   - `tips` — community financial tips (with approval status)
+   - `favourites` — tips users have saved as favourites
+
+> 💡 Tip: If data doesn't appear updated after testing, click the **refresh icon** in Compass — it doesn't auto-refresh.
+
+To grant a user **admin access**, manually set `isAdmin: true` on their document in the `users` collection via Compass.
 
 ---
 
 ## 📁 Project Structure
 
 ```
-finzen/
-├── app.js                  # Main server file (Node.js + Express)
-├── index.html              # Home page
-├── budget.html             # Budget management page
-├── savings.html            # Savings goals page
-├── tips.html               # Financial tips page
-├── profile.html            # Profile page
-├── manageaccount.html      # Manage account page
-├── admin.html              # Admin dashboard
-├── login.html              # Login page
-├── register.html           # Register page
-├── style.css               # Global stylesheet (shared across all pages)
-├── index.css               # Home page styles
-├── budget.css              # Budget page styles
-├── budget.js               # Budget page logic
-├── savings.css             # Savings page styles
-├── savings.js              # Savings page logic
-├── tips.css                # Tips page styles
-├── tips.js                 # Tips page logic
-├── profile.css             # Profile page styles
-├── profile.js              # Profile page logic
-├── admin.css               # Admin page styles
-├── login.css               # Login and register page styles
-├── tips.json               # Financial tips data
-├── goal.json               # Savings goals data
-└── profile.json            # User profile data
+FinZen/
+├── app.js                  # Main server file (Express)
+├── auth.js                  # Authentication, session, profile routes
+├── budget.js                 # Budget API routes
+├── goalRouter.js              # Savings goals routes
+├── goalController.js          # Savings goals logic
+├── models/
+│   ├── User.js
+│   ├── Budget.js
+│   ├── Goal.js
+│   └── Tip.js                # includes Tip and Favourite schemas
+├── .env.example               # Template for environment variables
+├── Public/
+│   ├── index.html / index.css
+│   ├── budget.html / budget.css / budget.js
+│   ├── savings.html / savings.css / savings.js
+│   ├── tips.html / tips.css / tips.js
+│   ├── profile.html / profile.css / profile.js
+│   ├── manageaccount.html / manageaccount.js
+│   ├── admin.html / admin.css / admin.js
+│   ├── login.html / login.css / login.js
+│   ├── register.html / register.js
+│   ├── navbar.js             # Shared session-aware navbar
+│   └── style.css             # Global stylesheet
 ```
-
 ---
 
 ## 👥 Team Members
